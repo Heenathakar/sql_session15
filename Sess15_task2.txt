@@ -1,0 +1,52 @@
+<p>Write a function `get_payments(category, min_amount)` in 'sql_python_upi.ipynb' that runs a parameterised SELECT on `payments` with `cursor.execute(sql, params)` and returns txn_id, payer_id and amount_inr rows. Test it with ('Fuel', 5000), ('Groceries', 10000) and ('Bills', 20000) and print each row count. Constraint: Do not build the SQL with f-strings or string concatenation.</p>
+
+import mysql.connector
+
+# 1. Connect to MySQL
+conn = mysql.connector.connect(
+    host="localhost",
+    user="root",
+    password="YOUR_PASSWORD",
+    database="upi_payments"
+)
+
+cursor = conn.cursor()
+
+# 2. Create function
+def get_payments(category, min_amount):
+
+    sql = """
+    SELECT txn_id, payer_id, amount_inr
+    FROM payments
+    WHERE merchant_category = %s
+    AND amount_inr >= %s
+    """
+
+    params = (category, min_amount)
+
+    cursor.execute(sql, params)
+
+    records = cursor.fetchall()
+
+    return records
+
+
+# 3. Test with Fuel
+fuel = get_payments("Fuel", 5000)
+print("Fuel row count:", len(fuel))
+print(fuel)
+
+# 4. Test with Groceries
+groceries = get_payments("Groceries", 10,000)
+print("Groceries row count:", len(groceries))
+print(groceries)
+
+
+# 5. Test with Bills
+bills = get_payments("Bills", 20,000)
+print("Bills row count:", len(bills))
+print(bills)
+
+# 6. Close connection
+cursor.close()
+conn.close()

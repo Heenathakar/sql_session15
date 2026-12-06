@@ -1,0 +1,45 @@
+
+import mysql.connector
+import pandas as pd
+
+# 1. Connect to MySQL
+conn = mysql.connector.connect(
+    host="localhost",
+    user="root",
+    password="YOUR_PASSWORD",
+    database="upi_payments"
+)
+
+# 2. Create daily report function
+def daily_report(date_str):
+
+    query = """
+    SELECT
+        merchant_category,
+        COUNT(*) AS transactions,
+        SUM(CASE WHEN status = 'SUCCESS' THEN amount_inr ELSE 0 END) AS total_success_amount,
+        SUM(is_flagged) AS flagged_count
+    FROM payments
+    WHERE txn_date = %s
+    GROUP BY merchant_category
+    """
+
+    df = pd.read_sql_query(query, conn, params=(date_str,))
+
+    # 3. Save CSV file
+    filename = "upi_report_" + date_str + ".csv"
+    df.to_csv(filename, index=False)
+
+    print(filename, "saved successfully!")
+    print(df)
+
+
+# 4. Generate reports
+daily_report("2026-02-05")
+daily_report("2026-02-14")
+daily_report("2026-02-28")
+
+# 5. Close connection
+conn.close()
+
+print("MySQL connection closed!")

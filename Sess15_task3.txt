@@ -1,0 +1,49 @@
+<p>Write a function `get_payments(category, min_amount)` in 'sql_python_upi.ipynb' that runs a parameterised SELECT on `payments` with `cursor.execute(sql, params)` and returns txn_id, payer_id and amount_inr rows. Test it with ('Fuel', 5000), ('Groceries', 10000) and ('Bills', 20000) and print each row count. Constraint: Do not build the SQL with f-strings or string concatenation.</p>
+
+
+
+import mysql.connector
+import pandas as pd
+import numpy as np
+
+conn = mysql.connector.connect(
+    host="localhost",
+    user="root",
+    password="YOUR_PASSWORD",
+    database="upi_payments"
+)
+
+# Load SUCCESS payments
+df = pd.read_sql_query(
+    "SELECT * FROM payments WHERE status='SUCCESS'", conn
+)
+
+# Pandas Groupby
+summary_pandas = df.groupby("merchant_category").agg(
+    total_amount=("amount_inr", "sum"),
+    transaction_count=("txn_id", "count")
+).reset_index()
+
+# SQL Groupby
+summary_sql = pd.read_sql_query("""
+SELECT merchant_category,
+SUM(amount_inr) AS total_amount,
+COUNT(*) AS transaction_count
+FROM payments
+WHERE status='SUCCESS'
+GROUP BY merchant_category
+""", conn)
+
+# Compare both
+summary_pandas = summary_pandas.sort_values("merchant_category").reset_index(drop=True)
+summary_sql = summary_sql.sort_values("merchant_category").reset_index(drop=True)
+
+print(summary_pandas)
+print(summary_sql)
+
+print("Matching:", np.allclose(
+    summary_pandas["total_amount"],
+    summary_sql["total_amount"]
+))
+
+conn.close()

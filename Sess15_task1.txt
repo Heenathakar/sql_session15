@@ -1,0 +1,99 @@
+
+<p>Create a notebook 'sql_python_upi.ipynb' that uses `sqlite3` to build a database 'upi_payments.db' with a table `payments` (txn_id INTEGER PRIMARY KEY, payer_id, merchant_category, amount_inr, txn_date, status, is_flagged). Insert 2,000 fictional rows generated with `random.seed(42)` using `executemany` and `?` placeholders, then `commit()`. Use 200 payer_ids like payer_001, categories Groceries, Fuel, Recharge, Food and Bills, amount_inr 10 to 25000, February 2026 dates, status SUCCESS or FAILED, and is_flagged 1 when amount_inr is above 20000.</p>
+
+
+
+
+import mysql.connector
+import numpy as np
+import pandas as pd
+import random
+
+random.seed(42)
+np.random.seed(42)
+
+# 1. Connect to MySQL
+conn = mysql.connector.connect(
+    host="localhost",
+    user="root",
+    password="YOUR_PASSWORD"
+)
+
+cursor = conn.cursor()
+
+# 2. Create database
+cursor.execute("CREATE DATABASE IF NOT EXISTS upi_payments")
+cursor.execute("USE upi_payments")
+
+# 3. Create table
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS payments (
+    txn_id INT PRIMARY KEY,
+    payer_id VARCHAR(20),
+    merchant_category VARCHAR(50),
+    amount_inr INT,
+    txn_date DATE,
+    status VARCHAR(20),
+    is_flagged INT
+)
+""")
+
+# 4. Generate 2000 records
+df = pd.DataFrame({
+    "txn_id": np.arange(1, 2001),
+
+    "payer_id": np.random.randint(1, 201, 2000),
+
+    "merchant_category": np.random.choice(
+        ["Groceries", "Fuel", "Recharge", "Food", "Bills"], 2000
+    ),
+
+    "amount_inr": np.random.randint(10, 25001, 2000),
+
+    "txn_date": np.random.choice(
+        pd.date_range("2026-02-01", "2026-02-28"), 2000
+    ),
+
+    "status": np.random.choice(
+        ["SUCCESS", "FAILED"], 2000
+    )
+})
+
+# 5. Flag transactions above 20000
+df["is_flagged"] = np.where(df["amount_inr"] > 20,000, 1, 0)
+
+# 6. Insert query
+query = """
+INSERT INTO payments
+(txn_id, payer_id, merchant_category, amount_inr,
+txn_date, status, is_flagged)
+VALUES (%s, %s, %s, %s, %s, %s, %s)
+"""
+
+# 7. Convert DataFrame into records
+records = list(df.itertuples(index=False, name=None))
+
+# 8. Insert records
+cursor.executemany(query, records)
+
+# 9. Save changes
+conn.commit()
+
+print("2000 UPI records inserted successfully!")
+
+# 10. Verify records
+cursor.execute("SELECT COUNT(*) FROM payments")
+print("Total Records:", cursor.fetchone()[0])
+
+# 11. Display first 10 records
+cursor.execute("SELECT * FROM payments LIMIT 10")
+print(pd.DataFrame(cursor.fetchall(), columns=[
+    "txn_id", "payer_id", "merchant_category",
+    "amount_inr", "txn_date", "status", "is_flagged"
+]))
+
+# 12. Close connection
+cursor.close()
+conn.close()
+
+print("MySQL connection closed!")
